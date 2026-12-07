@@ -645,6 +645,38 @@ class RuntimeInput(Intake):
     )
 
 
+class RectificationInput(Intake):
+    '登记按梯归属的整改与补件事项。'
+    field_1: str = Field(
+        alias='电梯编号',
+        min_length=1,
+    )
+    field_2: str = Field(
+        alias='来源编号',
+        min_length=1,
+    )
+    field_3: str = Field(
+        alias='整改要求',
+        min_length=1,
+    )
+    field_4: str = Field(
+        alias='归属单位',
+        min_length=1,
+    )
+    field_5: str | None = Field(
+        alias='来源类型',
+        default=None,
+    )
+    field_6: str | None = Field(
+        alias='整改期限',
+        default=None,
+    )
+    field_7: str | None = Field(
+        alias='整改编号',
+        default=None,
+    )
+
+
 PAYLOADS = {
     'elevator': ElevatorInput,
     'plan': PlanInput,
@@ -666,4 +698,5 @@ PAYLOADS = {
     'stats': StatsInput,
     'audit': AuditInput,
     'runtime': RuntimeInput,
+    'rectification': RectificationInput,
 }

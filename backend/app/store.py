@@ -14,7 +14,12 @@ class Store:
     def __init__(self):
         self.path = Path(os.environ.get("WORKBENCH_DB", "runtime/workbench.sqlite3"))
         self.path.parent.mkdir(parents=True, exist_ok=True)
+        # 活动事务持有 (连接, {模块: 记录快照})，单模块与多模块事务共用同一视图。
         self.active = ContextVar("workbench_transaction", default=None)
+        self.bootstrap()
+
+    def bootstrap(self):
+        """初始化模块表并写入示例数据；测试切换数据库路径后可重新引导。"""
         with closing(self.connect()) as db, db:
             db.execute(
                 "CREATE TABLE IF NOT EXISTS modules (name TEXT PRIMARY KEY, records TEXT NOT NULL)"
@@ -32,16 +37,26 @@ class Store:
 
     @contextmanager
     def edit(self, module):
+        with self.edit_many([module]):
+            yield
+
+    @contextmanager
+    def edit_many(self, modules):
+        """跨模块写事务：快照内的所有模块在退出时一并落库，保证交割整体生效。"""
+        ordered = list(dict.fromkeys(modules))
         with closing(self.connect()) as db, db:
             db.execute("BEGIN IMMEDIATE")
-            records = self.read(db, module)
-            token = self.active.set((db, module, records))
+            view = {module: self.read(db, module) for module in ordered}
+            token = self.active.set((db, view))
             try:
                 yield
-                db.execute(
-                    "UPDATE modules SET records=? WHERE name=?",
-                    (json.dumps(records, ensure_ascii=False), module),
-                )
+                for module, records in view.items():
+                    # 新模块在 modules 表中尚无行，UPSERT 保证首次写入不丢失。
+                    db.execute(
+                        "INSERT INTO modules(name, records) VALUES (?,?) "
+                        "ON CONFLICT(name) DO UPDATE SET records=excluded.records",
+                        (module, json.dumps(records, ensure_ascii=False)),
+                    )
             finally:
                 self.active.reset(token)
 
@@ -58,8 +73,10 @@ class Store:
     def rows(self, module):
         active = self.active.get()
         if active:
-            db, current, records = active
-            return records if module == current else self.read(db, module)
+            db, view = active
+            if module in view:
+                return view[module]
+            return self.read(db, module)
         with closing(self.connect()) as db:
             return self.read(db, module)
 

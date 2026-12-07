@@ -22,6 +22,8 @@ from app.services.blacklist import BlacklistService
 from app.services.stats import StatsService
 from app.services.audit import AuditService
 from app.services.runtime import RuntimeService
+from app.services.rectification import RectificationService
+from app.services.handoff import HandoffService
 
 SERVICES: dict[str, BaseModuleService] = {
     "elevator": ElevatorService(),
@@ -44,6 +46,8 @@ SERVICES: dict[str, BaseModuleService] = {
     "stats": StatsService(),
     "audit": AuditService(),
     "runtime": RuntimeService(),
+    "rectification": RectificationService(),
+    "handoff": HandoffService(),
 }
 
 
